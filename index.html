@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather Brutal No-API</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    * {box-sizing:border-box;margin:0;padding:0}
+    body {
+      font-family: 'Poppins', sans-serif;
+      color:#fff;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      min-height:100vh;
+      transition:background 1s ease-in-out;
+    }
+    .weather-app {
+      background: rgba(255,255,255,0.08);
+      backdrop-filter: blur(12px);
+      border-radius: 20px;
+      padding: 25px;
+      max-width: 430px;
+      width: 95%;
+      text-align: center;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+    }
+    .datetime {
+      font-family: 'Orbitron', sans-serif;
+      margin-bottom: 15px;
+      font-size: 1rem;
+    }
+    .location {font-size:1.2rem;font-weight:600;margin-bottom:5px}
+    .coords {font-size:.9rem;color:#ddd;margin-bottom:15px}
+    .temp {font-size:3rem;font-weight:700}
+    .desc {font-size:1.2rem;margin:8px 0;text-transform:capitalize}
+    .icon {font-size:3.5rem;margin:10px 0;animation:float 3s ease-in-out infinite}
+    @keyframes float {0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+    .extra {margin:10px 0;font-size:.95rem;color:#eee}
+    h3 {margin-top:18px;font-size:1.1rem}
+    .forecast {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+    .day-card {background:rgba(255,255,255,0.08);border-radius:12px;padding:8px}
+    .day-card h4 {font-size:.8rem;margin-bottom:5px}
+    .day-card p {font-size:.8rem;margin-top:4px}
+  </style>
+</head>
+<body>
+  <div class="weather-app">
+    <div class="datetime">--:-- | ----</div>
+    <div class="location">Mencari lokasi...</div>
+    <div class="coords"></div>
+    <div class="icon">☁️</div>
+    <div class="temp">-- °C</div>
+    <div class="desc">---</div>
+    <div class="extra">🌬️ Angin: -- km/h</div>
+    <h3>Perkiraan 3 Hari ke Depan 🌤️</h3>
+    <div class="forecast"></div>
+  </div>
+
+  <script>
+    const dtEl=document.querySelector(".datetime"),
+          locEl=document.querySelector(".location"),
+          coordsEl=document.querySelector(".coords"),
+          tempEl=document.querySelector(".temp"),
+          descEl=document.querySelector(".desc"),
+          iconEl=document.querySelector(".icon"),
+          extraEl=document.querySelector(".extra"),
+          forecastEl=document.querySelector(".forecast");
+
+    function updateTime(){
+      const now=new Date();
+      const opts={weekday:"long",year:"numeric",month:"long",day:"numeric"};
+      dtEl.textContent=now.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})+" | "+now.toLocaleDateString("id-ID",opts);
+    }
+    setInterval(updateTime,1000);updateTime();
+
+    function getIcon(desc){
+      desc=desc.toLowerCase();
+      if(desc.includes("sunny")||desc.includes("clear"))return"☀️";
+      if(desc.includes("cloud"))return"☁️";
+      if(desc.includes("rain"))return"🌧️";
+      if(desc.includes("thunder"))return"⛈️";
+      if(desc.includes("snow"))return"❄️";
+      if(desc.includes("fog")||desc.includes("mist")||desc.includes("haze"))return"🌫️";
+      return"🌡️";
+    }
+
+    function translateDesc(desc){
+      desc=desc.toLowerCase();
+      if(desc.includes("sunny")||desc.includes("clear"))return "Cerah";
+      if(desc.includes("cloud"))return "Berawan";
+      if(desc.includes("rain"))return "Hujan";
+      if(desc.includes("thunder"))return "Badai Petir";
+      if(desc.includes("snow"))return "Salju";
+      if(desc.includes("fog")||desc.includes("mist")||desc.includes("haze"))return "Berkabut";
+      return desc;
+    }
+
+    function setBg(desc){
+      desc=desc.toLowerCase();
+      if(desc.includes("sunny")||desc.includes("clear"))document.body.style.background="linear-gradient(135deg,#56ccf2,#2f80ed)";
+      else if(desc.includes("cloud"))document.body.style.background="linear-gradient(135deg,#757f9a,#d7dde8)";
+      else if(desc.includes("rain"))document.body.style.background="linear-gradient(135deg,#373b44,#4286f4)";
+      else if(desc.includes("thunder"))document.body.style.background="linear-gradient(135deg,#141E30,#243B55)";
+      else if(desc.includes("snow"))document.body.style.background="linear-gradient(135deg,#83a4d4,#b6fbff)";
+      else document.body.style.background="linear-gradient(135deg,#0f2027,#203a43,#2c5364)";
+    }
+
+    function getDayName(dateStr){
+      const d=new Date(dateStr);
+      return d.toLocaleDateString("id-ID",{weekday:"long"});
+    }
+
+    async function getLocName(lat,lon){
+      const res=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`);
+      const d=await res.json();
+      return d.address.city||d.address.town||d.address.village||"Lokasi Tidak Dikenal";
+    }
+
+    navigator.geolocation.getCurrentPosition(async pos=>{
+      const lat=pos.coords.latitude, lon=pos.coords.longitude;
+      coordsEl.textContent=`📍 Lat: ${lat.toFixed(4)}, Lon: ${lon.toFixed(4)}`;
+      locEl.textContent=await getLocName(lat,lon);
+
+      const res=await fetch(`https://wttr.in/${lat},${lon}?format=j1`);
+      const data=await res.json();
+
+      const current=data.current_condition[0];
+      tempEl.textContent=current.temp_C+" °C";
+      descEl.textContent=translateDesc(current.weatherDesc[0].value);
+      iconEl.textContent=getIcon(current.weatherDesc[0].value);
+      extraEl.textContent=`🌬️ Angin: ${current.windspeedKmph} km/h`;
+      setBg(current.weatherDesc[0].value);
+
+      // perkiraan 3 hari ke depan dengan suhu min-max
+      forecastEl.innerHTML="";
+      data.weather.slice(0,3).forEach(day=>{
+        const card=document.createElement("div");
+        card.className="day-card";
+        const hourly = day.hourly[4];
+        const minTemp = day.mintempC;
+        const maxTemp = day.maxtempC;
+        card.innerHTML=`
+          <h4>${getDayName(day.date)}</h4>
+          <div style="font-size:1.5rem">${getIcon(hourly.weatherDesc[0].value)}</div>
+          <p>${minTemp}°C - ${maxTemp}°C</p>
+          <p style="font-size:.75rem">${translateDesc(hourly.weatherDesc[0].value)}</p>
+        `;
+        forecastEl.appendChild(card);
+      });
+    },err=>{
+      locEl.textContent="Lokasi tidak diizinkan!";
+    });
+  </script>
+</body>
+</html>
